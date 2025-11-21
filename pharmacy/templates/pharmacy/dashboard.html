@@ -1,0 +1,242 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h2 class="fw-bold mb-4">Dashboard</h2>
+
+<div class="row g-4">
+  <div class="col-xxl-2 col-md-4">
+    <div class="card stats-card bg-info text-white shadow-sm">
+      <div class="card-body text-center">
+        <h4>{{ total_medicines }}</h4>
+        <p>Total Medicines</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-xxl-2 col-md-4">
+    <div class="card stats-card bg-warning text-white shadow-sm">
+      <div class="card-body text-center">
+        <h4>{{ low_stock }}</h4>
+        <p>Low Stock</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-xxl-2 col-md-4">
+    <div class="card stats-card bg-danger text-white shadow-sm">
+      <div class="card-body text-center">
+        <h4>{{ expired }}</h4>
+        <p>Expired Items</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-xxl-2 col-md-4">
+    <div class="card stats-card bg-success text-white shadow-sm">
+      <div class="card-body text-center">
+        <h4>{{ total_sales }}</h4>
+        <p>Total Sales</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-xxl-4 col-md-8">
+    <div class="card stats-card bg-primary text-white shadow-sm">
+      <div class="card-body">
+        <p class="text-uppercase mb-2" style="letter-spacing: 0.2em; font-size: 0.7rem;">Total Revenue</p>
+        <h3 class="display-6 fw-bold">₹{{ total_revenue|floatformat:2 }}</h3>
+        <p class="mb-0 text-white-50">Overall value of recorded sales</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 align-items-stretch mt-1">
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-semibold mb-0">Monthly Sales Overview</h4>
+        </div>
+        {% if chart_labels %}
+          <canvas id="salesChart" height="120"></canvas>
+        {% else %}
+          <p class="text-muted mb-0">No sales recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-semibold mb-0">Inventory by Supplier</h4>
+        </div>
+        {% if supplier_labels %}
+          <canvas id="supplierChart" height="260"></canvas>
+        {% else %}
+          <p class="text-muted mb-0">Add suppliers and medicines to see distribution.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-semibold mb-0">Top Selling Medicines</h4>
+        </div>
+        {% if top_medicines_labels %}
+          <canvas id="topMedicinesChart" height="180"></canvas>
+        {% else %}
+          <p class="text-muted mb-0">Sales data will appear once transactions are recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-semibold mb-0">Recent Sales</h4>
+          <a href="{% url 'sales' %}" class="btn btn-sm btn-outline-primary">View all</a>
+        </div>
+        {% if recent_sales %}
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Qty</th>
+                  <th>Total</th>
+                  <th>Sold By</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for sale in recent_sales %}
+                <tr>
+                  <td>{{ sale.medicine.name }}</td>
+                  <td>{{ sale.quantity }}</td>
+                  <td>₹{{ sale.total_amount|floatformat:2 }}</td>
+                  <td>{% if sale.sold_by %}{{ sale.sold_by.username }}{% else %}-{% endif %}</td>
+                  <td>{{ sale.date|date:"d M Y" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No sales captured yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+{{ chart_labels|json_script:"sales-chart-labels" }}
+{{ chart_totals|json_script:"sales-chart-data" }}
+{{ supplier_labels|json_script:"supplier-chart-labels" }}
+{{ supplier_quantities|json_script:"supplier-chart-data" }}
+{{ top_medicines_labels|json_script:"top-medicines-labels" }}
+{{ top_medicines_quantities|json_script:"top-medicines-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const labels = JSON.parse(document.getElementById('sales-chart-labels').textContent);
+const totals = JSON.parse(document.getElementById('sales-chart-data').textContent);
+const chartCanvas = document.getElementById('salesChart');
+if (labels.length && chartCanvas) {
+  new Chart(chartCanvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Sales (₹)',
+        data: totals,
+        fill: true,
+        tension: 0.35,
+        borderColor: 'rgba(37, 99, 235, 1)',
+        backgroundColor: 'rgba(37, 99, 235, 0.18)',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: value => `₹${value}`
+          }
+        }
+      }
+    }
+  });
+}
+
+const supplierLabelsEl = document.getElementById('supplier-chart-labels');
+const supplierDataEl = document.getElementById('supplier-chart-data');
+const supplierCanvas = document.getElementById('supplierChart');
+if (supplierLabelsEl && supplierDataEl && supplierCanvas) {
+  const supplierLabels = JSON.parse(supplierLabelsEl.textContent);
+  const supplierData = JSON.parse(supplierDataEl.textContent);
+  if (supplierLabels.length) {
+    new Chart(supplierCanvas, {
+      type: 'doughnut',
+      data: {
+        labels: supplierLabels,
+        datasets: [{
+          data: supplierData,
+          backgroundColor: ['#2563eb', '#06b6d4', '#10b981', '#f97316', '#f43f5e'],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            position: 'bottom',
+          }
+        }
+      }
+    });
+  }
+}
+
+const topLabelsEl = document.getElementById('top-medicines-labels');
+const topDataEl = document.getElementById('top-medicines-data');
+const topCanvas = document.getElementById('topMedicinesChart');
+if (topLabelsEl && topDataEl && topCanvas) {
+  const topLabels = JSON.parse(topLabelsEl.textContent);
+  const topData = JSON.parse(topDataEl.textContent);
+  if (topLabels.length) {
+    new Chart(topCanvas, {
+      type: 'bar',
+      data: {
+        labels: topLabels,
+        datasets: [{
+          label: 'Units Sold',
+          data: topData,
+          backgroundColor: 'rgba(16, 185, 129, 0.7)',
+          borderRadius: 8,
+        }]
+      },
+      options: {
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+          }
+        }
+      }
+    });
+  }
+}
+</script>
+{% endblock %}

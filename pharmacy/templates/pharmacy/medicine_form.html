@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{{ title|default:'Medicine' }}{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h2 class="fw-bold mb-4">{{ title|default:'Medicine' }}</h2>
+  <form method="post" class="card card-body shadow-sm border-0">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Save</button>
+      <a href="{% url 'medicines' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
